@@ -16,7 +16,7 @@ v = 343; # m/s
 F0 = 500 # Hz
 M = 6 
 snr = 10 
-Q = 2 # how many sources we have
+Q = 1 # how many sources we have
 lam = v/F0
 delta = 0.5; 
 #d = lam * delta; # m
@@ -156,6 +156,15 @@ files = [
     folder / f"recording_2026-11-24_17-43-45_channel_{i}.wav"
     for i in range(1, 7)
 ]
+
+
+X = []
+
+for f in files:
+    Fs, x = wavfile.read(f)
+    X.append(x)
+
+X = np.array(X, dtype=float)
 '''
 
 base = Path(__file__).resolve().parent
@@ -170,7 +179,8 @@ files = [
 X = []
 
 for f in files:
-    Fs, x = wavfile.read(f)
+    x, Fs = sf.read(f)     
+    x = x[:, 0]          
     X.append(x)
 
 X = np.array(X, dtype=float)
@@ -269,20 +279,20 @@ plt.tight_layout()
 plt.show()
 '''
 
-def generate_source(Q, N):
-   return (np.random.randn(Q, N) + 1j*np.random.randn(Q, N))/ np.sqrt(2)
+def generate_source(N):
+   return (np.random.randn(N) + 1j*np.random.randn(N))/ np.sqrt(2)
 
 
 #Calculating The Data Model X = AS
-def datamodel(M,N):
-    theta0 = np.deg2rad([0,15,30])
+def datamodel(M, N, theta0):
     A = alin(theta0, M, d, v, F0)
-    S = generate_source(Nw, 3)
-    return A @ S.T
+    S = generate_source(3)
+    return A @ S
 
 
 #plotting singular values
-X = datamodel(6, Fs*10)
+theta0 = np.deg2rad([0,15,30])
+#X = datamodel(6, Fs*10)
 U, sigma, Vh = np.linalg.svd(X, full_matrices=False)
 V = Vh.conj().T
 
@@ -310,8 +320,8 @@ def music(pmusic, Q, Rx, theta, M, d, v, F0):
     Un = U[:, Q:] 
 
     for i, angle in enumerate(theta):
-            a = alin(angle, M, d, v, F0)
-            pmusic[i] = np.real(1/(a.conj().T @ Un @ Un.conj().T @ a))
+        a = alin(angle, M, d, v, F0)
+        pmusic[i] = np.real(1/(a.conj().T @ Un @ Un.conj().T @ a))
     
     return pmusic
 
