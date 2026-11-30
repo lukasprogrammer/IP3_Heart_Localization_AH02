@@ -8,7 +8,7 @@ from scipy.io import wavfile
 import math
 from scipy.signal import ShortTimeFFT
 from pathlib import Path
-
+import soundfile as sf 
 
 
 
@@ -149,13 +149,21 @@ plt.show()
 '''
 
 
-
-base = Path(__file__).resolve().parent
-
+'''
 folder = base / "recordings" / "2026-11-24_17-43-45_single_source"
 
 files = [
     folder / f"recording_2026-11-24_17-43-45_channel_{i}.wav"
+    for i in range(1, 7)
+]
+'''
+
+base = Path(__file__).resolve().parent
+
+folder = base / "60simulated" 
+
+files = [
+    folder / f"lineararray_1src60deg_channel_{i}.mp3"
     for i in range(1, 7)
 ]
 
@@ -189,7 +197,7 @@ def narrowband_Rx(X, Fs, nperseg):
 
 f_bins, Rx_all = narrowband_Rx(X, Fs, Nw)
 
-k = np.argmin(np.abs(f_bins - 2000))
+k = np.argmin(np.abs(f_bins - 1500))
 Fk = f_bins[k]
 
 
@@ -198,7 +206,7 @@ Pmvdr = MVDR(pmvdr, Rx_all[k], theta, M, d, v, Fk)
 
 print("bin", round(Fk), "Hz -> mbf:", np.rad2deg(theta[np.argmax(Pmbf)]),
       " mvdr:", np.rad2deg(theta[np.argmax(Pmvdr)]))
-
+'''
 plt.figure(figsize=(14, 4))
 plt.subplot(1, 2, 1)
 plt.plot(np.rad2deg(theta), Pmbf)
@@ -215,7 +223,7 @@ plt.ylabel("spatial spectrum")
 plt.grid()
 plt.tight_layout()
 plt.show()
-
+'''
 
 def bandAverage(Rx_all, f_bins, F1, F2, method):
 
@@ -242,7 +250,7 @@ Pmvdr_band = bandAverage(Rx_all, f_bins, F1, F2, "mvdr")
 
 print("band", F1, "-", F2, "Hz -> mbf:", np.rad2deg(theta[np.argmax(Pmbf_band)]),
       " mvdr:", np.rad2deg(theta[np.argmax(Pmvdr_band)]))
-
+'''
 plt.figure(figsize=(14, 4))
 plt.subplot(1, 2, 1)
 plt.plot(np.rad2deg(theta), Pmbf_band)
@@ -259,18 +267,97 @@ plt.ylabel("spatial spectrum")
 plt.grid()
 plt.tight_layout()
 plt.show()
+'''
+
+def generate_source(Q, N):
+   return (np.random.randn(Q, N) + 1j*np.random.randn(Q, N))/ np.sqrt(2)
 
 
+#Calculating The Data Model X = AS
+def datamodel(M,N):
+    theta0 = np.deg2rad([0,15,30])
+    A = alin(theta0, M, d, v, F0)
+    S = generate_source(Nw, 3)
+    return A @ S.T
 
-Us = U[:, :Q]   
-Un = U[:, Q:] 
 
-pmusic = np.zeros((len(theta)))
-def music(pmusic, Un, Rx, theta, M, d, v, F0):
+#plotting singular values
+X = datamodel(6, Fs*10)
+U, sigma, Vh = np.linalg.svd(X, full_matrices=False)
+V = Vh.conj().T
+
+rank = np.sum(sigma > 1e-10)
+'''
+print("Singular values:", sigma)
+print("Rank:", rank)
+
+plt.figure(figsize=(14, 4))
+plt.plot()
+
+plt.stem(np.arange(len(sigma)), sigma)
+plt.xlabel("Singular value index")
+plt.ylabel("Singular value")
+plt.title("Singular values of X")
+plt.grid()
+plt.show()
+'''
+
+
+def music(pmusic, Q, Rx, theta, M, d, v, F0):
+
+    U = np.linalg.svd(Rx, full_matrices=False)[0]
+    Us = U[:, :Q]   
+    Un = U[:, Q:] 
 
     for i, angle in enumerate(theta):
             a = alin(angle, M, d, v, F0)
-            pmusic[i] = np.real(a.conj().T @  Un @ Un.conj().T @ a)
+            pmusic[i] = np.real(1/(a.conj().T @ Un @ Un.conj().T @ a))
     
-    return
+    return pmusic
 
+
+def musicBand(Rx_all, f_bins, F1, F2, Q):
+
+    P = np.zeros(len(theta))
+    count = 0
+
+    for k in range(len(f_bins)):
+        if f_bins[k] >= F1 and f_bins[k] <= F2:
+            p = np.zeros(len(theta))
+            p = music(p, Q, Rx_all[k], theta, M, d, v, f_bins[k])
+            P = P + p / np.max(p)      # MUSIC peak height varies a lot per bin
+            count = count + 1
+
+    return P / count
+
+pmusic = np.zeros((len(theta)))
+Pmusic = music(pmusic, Q, Rx_all[k], theta, M, d, v, Fk)
+
+Pmusic_band = musicBand(Rx_all, f_bins, F1, F2, Q)
+
+print("bin", round(Fk), "Hz -> music:", np.rad2deg(theta[np.argmax(Pmusic)]))
+print("band", F1, "-", F2, "Hz -> music:", np.rad2deg(theta[np.argmax(Pmusic_band)]))
+
+plt.figure(figsize=(14, 4))
+
+plt.subplot(1, 2, 1)
+plt.plot(np.rad2deg(theta), 10*np.log10(Pmusic / np.max(Pmusic)))
+plt.axvline(60, color="k", linestyle="--")
+plt.title("MUSIC, " + str(round(Fk)) + " Hz")
+plt.xlabel("angle [deg]")
+plt.ylabel("spatial spectrum [dB]")
+plt.grid()
+
+plt.subplot(1, 2, 2)
+plt.plot(np.rad2deg(theta), 10*np.log10(Pmbf_band / np.max(Pmbf_band)), label="matched BF")
+plt.plot(np.rad2deg(theta), 10*np.log10(Pmvdr_band / np.max(Pmvdr_band)), label="MVDR")
+plt.plot(np.rad2deg(theta), 10*np.log10(Pmusic_band / np.max(Pmusic_band)), label="MUSIC")
+plt.axvline(60, color="k", linestyle="--", label="true angle")
+plt.title("band " + str(F1) + "-" + str(F2) + " Hz")
+plt.xlabel("angle [deg]")
+plt.ylabel("spatial spectrum [dB]")
+plt.legend()
+plt.grid()
+
+plt.tight_layout()
+plt.show()

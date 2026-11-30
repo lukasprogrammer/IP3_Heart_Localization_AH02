@@ -9,5 +9,12 @@
         0.15,
         0.1,
         0.1
+    ],
+    "python-envs.pythonProjects": [
+        {
+            "path": ".",
+            "envManager": "ms-python.python:system",
+            "packageManager": "ms-python.python:pip"
+        }
     ]
 }
