@@ -227,7 +227,7 @@ for k in range(N_beats):
 
     Murmur_rep[start:end] += murmur
 
-HeartSignal = M_rep + T_rep + A_rep + P_rep + Murmur_rep
+HeartSignal = M_rep + T_rep + A_rep + P_rep 
 HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
 model = HeartSignalfilt / np.max(np.abs(HeartSignalfilt))
 
