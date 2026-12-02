@@ -11,8 +11,8 @@ uwn1 = np.zeros(N)
 scaleduwn = np.int16(uwn / np.max(np.abs(uwn)) * 32767)
 scaleduwn1 = np.int16(uwn1 / np.max(np.abs(uwn1)) * 32767)
 
-result = np.vstack((scaleduwn, scaleduwn1)).T
-sci.write('Module_1/Recordings/UwnMono.wav', Fs, result)
+result = np.column_stack((scaleduwn, scaleduwn1))
+sci.write('Module_1/Recordings/UwnStereo.wav', Fs, result)
 samplerate, data = sci.read('Module_1/Recordings/UwnMono.wav')
 
 print(data.shape)

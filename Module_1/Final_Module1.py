@@ -8,8 +8,7 @@ import math
 from scipy.signal import spectrogram
 from scipy.signal import ShortTimeFFT, spectrogram
 from scipy.signal.windows import gaussian
-import numpy as np
-import matplotlib.pyplot as plt
+
 import scipy
 from scipy import signal
 from scipy.fft import fft, rfftfreq, rfft

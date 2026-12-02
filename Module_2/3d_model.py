@@ -227,7 +227,7 @@ for k in range(N_beats):
 
     Murmur_rep[start:end] += murmur
 
-HeartSignal = M_rep + T_rep + A_rep + P_rep 
+HeartSignal = M_rep + T_rep + A_rep + P_rep + Murmur_rep
 HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
 model = HeartSignalfilt / np.max(np.abs(HeartSignalfilt))
 
@@ -235,14 +235,7 @@ HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
 
 
 
-# Normalize the signal
-HeartSignal_norm = HeartSignalfilt / np.max(np.abs(HeartSignalfilt))
 
-# Convert to 16-bit audio
-HeartSignal_int16 = (HeartSignal_norm * 32767).astype(np.int16)
-
-# Save WAV file
-wavfile.write("HeartSound_Murmur.wav", Fs, HeartSignal_int16)
 
 t = np.arange(len(HeartSignalfilt)) / Fs
 
@@ -280,6 +273,10 @@ X = model_3d(M_rep, T_rep, A_rep, P_rep, t)
 # Apply preprocessing filter
 X = Bandpass_Filter(X, Fs)
 
+
+
+
+
 for m in range(6):
     print(f"Microphone {m+1}")
     print("Maximum:", np.max(np.abs(X[m])))
@@ -291,37 +288,40 @@ X_norm = X / np.max(np.abs(X))
 print(X.shape)
 
 
-fig, ax = plt.subplots(3, 2, figsize=(12, 6))
+wavfile.write("HeartSound_Modeled.wav", Fs, X_norm.T.astype(np.float32))
 
-ax[0,0].plot(t, X[0])
-ax[0,0].set_title("Recorded heart sound 1")
-ax[0,0].set_xlim(0, 3)
-ax[0,0].grid()
 
-ax[0,1].plot(t, X[1])
-ax[0,1].set_title("Simulated heart sound 2")
-ax[0,1].set_xlim(0, 3)
-ax[0,1].grid()
+# fig, ax = plt.subplots(3, 2, figsize=(12, 6))
 
-ax[1,0].plot(t, X[2])
-ax[1,0].set_title("Recorded heart sound 3")
-ax[1,0].set_xlim(0, 3)
-ax[1,0].grid()
+# ax[0,0].plot(t, X[0])
+# ax[0,0].set_title("Recorded heart sound 1")
+# ax[0,0].set_xlim(0, 3)
+# ax[0,0].grid()
 
-ax[1,1].plot(t, X[3])
-ax[1,1].set_title("Simulated heart sound 4")
-ax[1,1].set_xlim(0, 3)
-ax[1,1].grid()
+# ax[0,1].plot(t, X[1])
+# ax[0,1].set_title("Simulated heart sound 2")
+# ax[0,1].set_xlim(0, 3)
+# ax[0,1].grid()
 
-ax[2,0].plot(t, X[4])
-ax[2,0].set_title("Recorded heart sound 5")
-ax[2,0].set_xlim(0, 3)
-ax[2,0].grid()
+# ax[1,0].plot(t, X[2])
+# ax[1,0].set_title("Recorded heart sound 3")
+# ax[1,0].set_xlim(0, 3)
+# ax[1,0].grid()
 
-ax[2,1].plot(t, X[5])
-ax[2,1].set_title("Simulated heart sound 6")
-ax[2,1].set_xlim(0, 3)
-ax[2,1].grid()
+# ax[1,1].plot(t, X[3])
+# ax[1,1].set_title("Simulated heart sound 4")
+# ax[1,1].set_xlim(0, 3)
+# ax[1,1].grid()
+
+# ax[2,0].plot(t, X[4])
+# ax[2,0].set_title("Recorded heart sound 5")
+# ax[2,0].set_xlim(0, 3)
+# ax[2,0].grid()
+
+# ax[2,1].plot(t, X[5])
+# ax[2,1].set_title("Simulated heart sound 6")
+# ax[2,1].set_xlim(0, 3)
+# ax[2,1].grid()
 # plt.figure(figsize=(14, 5))
 
 # for m in range(6):
