@@ -179,9 +179,9 @@ files = [
 X = []
 
 for f in files:
-    x, Fs = sf.read(f) 
-    if x.ndim > 1:   
-        x = x[:, 0]          
+    x, Fs = sf.read(f)     
+    if x.ndim == 2:
+        x = x[:, 0]        
     X.append(x)
 
 X = np.array(X, dtype=float)
@@ -207,62 +207,6 @@ def narrowband_Rx(X, Fs, nperseg):
     return f_bins, Rx_all
 
 f_bins, Rx_all = narrowband_Rx(X, Fs, Nw)
-# Figure 2: spatial spectrum versus frequency
-
-Pmbf_freq = []
-Pmvdr_freq = []
-frequencies = []
-
-for k in range(len(f_bins)):
-    if 300 <= f_bins[k] <= 5000:
-
-        pmbf_k = matchedBeamFormer(
-            np.zeros(len(theta)), Rx_all[k],
-            theta, M, d, v, f_bins[k]
-        )
-
-        pmvdr_k = MVDR(
-            np.zeros(len(theta)), Rx_all[k],
-            theta, M, d, v, f_bins[k]
-        )
-
-        Pmbf_freq.append(pmbf_k / np.max(pmbf_k))
-        Pmvdr_freq.append(pmvdr_k / np.max(pmvdr_k))
-        frequencies.append(f_bins[k])
-
-Pmbf_freq = np.array(Pmbf_freq)
-Pmvdr_freq = np.array(Pmvdr_freq)
-
-plt.figure(figsize=(14, 5))
-
-plt.subplot(1, 2, 1)
-plt.pcolormesh(
-    np.rad2deg(theta), frequencies,
-    10*np.log10(np.maximum(Pmbf_freq, 1e-12)),
-    shading="auto", vmin=-30, vmax=0
-)
-plt.axhline(v/(2*d), color="white", linestyle="--")
-plt.axvline(60, color="red", linestyle="--")
-plt.xlabel("Angle [deg]")
-plt.ylabel("Frequency [Hz]")
-plt.title("Matched beamformer")
-plt.colorbar(label="Normalized spectrum [dB]")
-
-plt.subplot(1, 2, 2)
-plt.pcolormesh(
-    np.rad2deg(theta), frequencies,
-    10*np.log10(np.maximum(Pmvdr_freq, 1e-12)),
-    shading="auto", vmin=-30, vmax=0
-)
-plt.axhline(v/(2*d), color="white", linestyle="--")
-plt.axvline(60, color="red", linestyle="--")
-plt.xlabel("Angle [deg]")
-plt.ylabel("Frequency [Hz]")
-plt.title("MVDR")
-plt.colorbar(label="Normalized spectrum [dB]")
-
-plt.tight_layout()
-plt.show()
 
 k = np.argmin(np.abs(f_bins - 2000))
 Fk = f_bins[k]
@@ -309,170 +253,8 @@ def bandAverage(Rx_all, f_bins, F1, F2, method):
 
     return P / count
 
-# Single-source band-averaged spatial spectra
-
-plt.figure(figsize=(14, 4))
-
-for i, F2_single in enumerate([1600, 5000]):
-
-    Pmbf_single = bandAverage(
-        Rx_all, f_bins, 300, F2_single, "mbf"
-    )
-
-    Pmvdr_single = bandAverage(
-        Rx_all, f_bins, 300, F2_single, "mvdr"
-    )
-
-    plt.subplot(1, 2, i + 1)
-
-    plt.plot(np.rad2deg(theta),
-             10*np.log10(Pmbf_single / np.max(Pmbf_single)),
-             label="MBF")
-
-    plt.plot(np.rad2deg(theta),
-             10*np.log10(Pmvdr_single / np.max(Pmvdr_single)),
-             label="MVDR")
-
-    plt.axvline(60, color="k", linestyle="--",
-                label="True source direction")
-
-    plt.title("Band averaging 300-" + str(F2_single) + " Hz")
-    plt.xlabel("Angle [deg]")
-    plt.ylabel("Normalized spatial spectrum [dB]")
-    plt.legend()
-    plt.grid()
-
-plt.tight_layout()
-plt.show()
-
 F1 = 300
-F2 = 5000      # below v/(2d) = 1715 Hz, so no spatial aliasing
-# Figure 3: band averaging for all angles
-
-recordings = {
-    -60: "mono60deg",
-    -40: "mono40deg",
-    -20: "mono20deg",
-      0: "mono0deg",
-     20: "mono20degleft",
-     40: "mono40degleft",
-     60: "mono60degleft"
-}
- 
-
-true_angles = []
-mbf_angles = []
-mvdr_angles = []
-
-for angle, folder_name in recordings.items():
-
-    folder = base / "recordings all degrees" / folder_name
-    files = sorted(folder.glob("*.wav"))
-
-    if len(files) != M:
-        raise ValueError(f"{folder_name}: expected {M} WAV files, found {len(files)}")
-
-    X_angle = []
-
-    for f in files:
-        x, Fs_angle = sf.read(f)
-
-        if x.ndim > 1:
-            x = x[:, 0]
-
-        X_angle.append(x)
-
-    X_angle = np.array(X_angle, dtype=float)
-
-    f_angle, Rx_angle = narrowband_Rx(X_angle, Fs_angle, Nw)
-
-    Pmbf_angle = bandAverage(Rx_angle, f_angle, F1, F2, "mbf")
-    Pmvdr_angle = bandAverage(Rx_angle, f_angle, F1, F2, "mvdr")
-
-    mbf_est = np.rad2deg(theta[np.argmax(Pmbf_angle)])
-    mvdr_est = np.rad2deg(theta[np.argmax(Pmvdr_angle)])
-
-    true_angles.append(angle)
-    mbf_angles.append(mbf_est)
-    mvdr_angles.append(mvdr_est)
-
-    print("True angle:", angle,
-          "MBF:", round(mbf_est, 2),
-          "MVDR:", round(mvdr_est, 2))
-
-plt.figure(figsize=(8, 6))
-
-plt.plot(true_angles, true_angles, "k--", label="Ideal")
-plt.plot(true_angles, mbf_angles, "o-", label="MBF")
-plt.plot(true_angles, mvdr_angles, "s-", label="MVDR")
-
-plt.xlabel("True angle [deg]")
-plt.ylabel("Estimated angle [deg]")
-plt.title("Band averaging 300-5000 Hz")
-plt.xticks(true_angles)
-plt.legend()
-plt.grid()
-plt.tight_layout()
-plt.show()
-
-# Figure 5: two-source band averaging
-
-folder = base / "stereo0degree"
-
-files = [
-    folder / f"recording_2026-11-26_06-25-33_channel_{i}.wav"
-    for i in range(1, 7)
-]
-
-X_stereo = []
-
-for f in files:
-    x, Fs_stereo = sf.read(f)
-
-    if x.ndim > 1:
-        x = x[:, 0]
-
-    X_stereo.append(x)
-
-X_stereo = np.array(X_stereo, dtype=float)
-
-f_stereo, Rx_stereo = narrowband_Rx(X_stereo, Fs_stereo, Nw)
-
-plt.figure(figsize=(14, 4))
-
-for i, F2_stereo in enumerate([1600, 5000]):
-
-    Pmbf_stereo = bandAverage(
-        Rx_stereo, f_stereo, 300, F2_stereo, "mbf"
-    )
-
-    Pmvdr_stereo = bandAverage(
-        Rx_stereo, f_stereo, 300, F2_stereo, "mvdr"
-    )
-
-    plt.subplot(1, 2, i + 1)
-
-    plt.plot(np.rad2deg(theta),
-             10*np.log10(Pmbf_stereo / np.max(Pmbf_stereo)),
-             label="MBF")
-
-    plt.plot(np.rad2deg(theta),
-             10*np.log10(Pmvdr_stereo / np.max(Pmvdr_stereo)),
-             label="MVDR")
-
-    plt.axvline(0, color="k", linestyle="--",
-                label="True source directions")
-
-    plt.axvline(7.13, color="k", linestyle="--")
-
-    plt.title("Band averaging 300-" + str(F2_stereo) + " Hz")
-    plt.xlabel("Angle [deg]")
-    plt.ylabel("Normalized spatial spectrum [dB]")
-    plt.legend()
-    plt.grid()
-
-plt.tight_layout()
-plt.show()
+F2 = 1600       # below v/(2d) = 1715 Hz, so no spatial aliasing
 
 Pmbf_band = bandAverage(Rx_all, f_bins, F1, F2, "mbf")
 Pmvdr_band = bandAverage(Rx_all, f_bins, F1, F2, "mvdr")
@@ -504,19 +286,20 @@ def generate_source(N):
 
 #Calculating The Data Model X = AS
 def datamodel(M, N, theta0):
+    Q = len(theta0)
     A = alin(theta0, M, d, v, F0)
-    S = generate_source(3)
+    S = np.array([generate_source(N) for _ in range(Q)])
     return A @ S
 
 
 #plotting singular values
 theta0 = np.deg2rad([0,15,30])
-#X = datamodel(6, Fs*10)
+X = datamodel(6, Fs*10, theta0)
 U, sigma, Vh = np.linalg.svd(X, full_matrices=False)
 V = Vh.conj().T
 
 rank = np.sum(sigma > 1e-10)
-'''
+
 print("Singular values:", sigma)
 print("Rank:", rank)
 
@@ -526,10 +309,10 @@ plt.plot()
 plt.stem(np.arange(len(sigma)), sigma)
 plt.xlabel("Singular value index")
 plt.ylabel("Singular value")
-plt.title("Singular values of X")
+plt.title("Singular values of X for three sources")
 plt.grid()
 plt.show()
-'''
+
 
 
 def music(pmusic, Q, Rx, theta, M, d, v, F0):

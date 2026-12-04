@@ -309,7 +309,7 @@ plt.plot()
 plt.stem(np.arange(len(sigma)), sigma)
 plt.xlabel("Singular value index")
 plt.ylabel("Singular value")
-plt.title("Singular values of X")
+plt.title("Singular values of X for three sources")
 plt.grid()
 plt.show()
 
