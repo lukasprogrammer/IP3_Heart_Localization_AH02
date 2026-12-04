@@ -180,7 +180,8 @@ X = []
 
 for f in files:
     x, Fs = sf.read(f)     
-    x = x[:, 0]          
+    if x.ndim == 2:
+        x = x[:, 0]        
     X.append(x)
 
 X = np.array(X, dtype=float)
@@ -298,7 +299,7 @@ U, sigma, Vh = np.linalg.svd(X, full_matrices=False)
 V = Vh.conj().T
 
 rank = np.sum(sigma > 1e-10)
-'''
+
 print("Singular values:", sigma)
 print("Rank:", rank)
 
@@ -311,7 +312,7 @@ plt.ylabel("Singular value")
 plt.title("Singular values of X")
 plt.grid()
 plt.show()
-'''
+
 
 
 def music(pmusic, Q, Rx, theta, M, d, v, F0):
