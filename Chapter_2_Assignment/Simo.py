@@ -326,6 +326,67 @@ def music(pmusic, Q, Rx, theta, M, d, v, F0):
         pmusic[i] = np.real(1/(a.conj().T @ Un @ Un.conj().T @ a))
     
     return pmusic
+# Figure 7.2 MUSIC simulation
+
+M_sim = 7
+Q_sim = 2
+theta0_sim = np.deg2rad([0, 15])
+d_sim = lam * delta
+N_sim = 10
+
+# Ideal covariance matrix (infinite samples)
+
+Rx_sim = giveRx(snr, theta0_sim, M_sim, d_sim, v, F0)
+
+pmusic_sim = np.zeros(len(theta))
+
+Pmusic_sim = music(pmusic_sim, Q_sim, Rx_sim,
+                   theta, M_sim, d_sim, v, F0)
+
+
+# Estimated covariance matrix (N = 10)
+
+A_sim = alin(theta0_sim, M_sim, d_sim, v, F0)
+
+S_sim = np.array([generate_source(N_sim)
+                  for _ in range(Q_sim)])
+
+sigma_n = 10**(-snr/20)
+
+noise = sigma_n * np.array([generate_source(N_sim)
+                           for _ in range(M_sim)])
+
+X_sim = A_sim @ S_sim + noise
+
+Rx_sim_N = X_sim @ X_sim.conj().T / N_sim
+
+pmusic_sim_N = np.zeros(len(theta))
+
+Pmusic_sim_N = music(pmusic_sim_N, Q_sim, Rx_sim_N,
+                     theta, M_sim, d_sim, v, F0)
+
+
+# Plotting Figure 7.2
+
+plt.figure(figsize=(14, 4))
+
+plt.subplot(1, 2, 1)
+plt.plot(np.rad2deg(theta), Pmusic_sim)
+plt.title("MUSIC spectrum, infinite samples")
+plt.xlabel("angle [deg]")
+plt.ylabel("MUSIC pseudo-spectrum")
+plt.grid()
+
+plt.subplot(1, 2, 2)
+plt.plot(np.rad2deg(theta), 20*np.log10(Pmusic_sim_N))
+plt.title("MUSIC spectrum, N = 10")
+plt.xlabel("angle [deg]")
+plt.ylabel("MUSIC pseudo-spectrum [dB]")
+plt.grid()
+
+plt.tight_layout()
+plt.show()
+
 
 
 def musicBand(Rx_all, f_bins, F1, F2, Q):
