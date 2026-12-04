@@ -285,14 +285,15 @@ def generate_source(N):
 
 #Calculating The Data Model X = AS
 def datamodel(M, N, theta0):
+    Q = len(theta0)
     A = alin(theta0, M, d, v, F0)
-    S = generate_source(3)
+    S = np.array([generate_source(N) for _ in range(Q)])
     return A @ S
 
 
 #plotting singular values
 theta0 = np.deg2rad([0,15,30])
-#X = datamodel(6, Fs*10)
+X = datamodel(6, Fs*10, theta0)
 U, sigma, Vh = np.linalg.svd(X, full_matrices=False)
 V = Vh.conj().T
 
