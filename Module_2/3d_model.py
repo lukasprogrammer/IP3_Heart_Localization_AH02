@@ -55,34 +55,66 @@ def model_3d (M, T, A, P, t):
 
 Fs = 48000
 
+from scipy import signal
+import numpy as np
+import matplotlib.pyplot as plt
+
+
 def ValveModel(duration, Freq, Rel_Amp, ons_del, Fs):
 
-
-    duration = duration/1000
-    ons_del = ons_del/1000
+    duration = duration / 1000
+    ons_del = ons_del / 1000
 
     t = np.arange(0, duration, 1/Fs)
-    alpha = -(np.log(0.01))/duration
 
+    alpha = -np.log(0.01) / duration
+
+    attack_time = 0.003
+    alpha_attack = alpha + 1/attack_time
 
     h = np.zeros(len(t))
 
-
     for f, amp in zip(Freq, Rel_Amp):
-        h += amp * np.exp(-alpha*t) * np.cos(2*np.pi*f*t)
 
-    attack_time = 0.003
+        omega = 2*np.pi*f
 
-    envelope = 1 - np.exp(-t / attack_time)
+        # Original damped oscillation
+        poles = [
+            -alpha + 1j*omega,
+            -alpha - 1j*omega
+        ]
 
-    h = h * envelope
+        zeros = [-alpha]
+
+        num, den = signal.zpk2tf(zeros, poles, amp)
+
+        system = signal.TransferFunction(num, den)
+
+        _, h_decay = signal.impulse(system, T=t)
+
+        # Attack correction
+        poles_attack = [
+            -alpha_attack + 1j*omega,
+            -alpha_attack - 1j*omega
+        ]
+
+        zeros_attack = [-alpha_attack]
+
+        num_a, den_a = signal.zpk2tf(
+            zeros_attack, poles_attack, amp
+        )
+
+        system_attack = signal.TransferFunction(num_a, den_a)
+
+        _, h_attack = signal.impulse(system_attack, T=t)
+
+        # Combine both impulse responses
+        h += h_decay - h_attack
+
+    # Apply onset delay
     delay_samples = int(round(ons_del * Fs))
-
-
     h = np.pad(h, (delay_samples, 0))
-
     t = np.arange(len(h)) / Fs
-
     return t, h
 
 def PlotTime(t, h):
@@ -177,10 +209,6 @@ A = np.pad(A, (0, N-len(A)))
 P = np.pad(P, (0, N-len(P)))
 
 
-
-
-
-
 S1 = M + T
 S2 = A+P
 S = S1+S2
@@ -232,8 +260,11 @@ HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
 model = HeartSignalfilt / np.max(np.abs(HeartSignalfilt))
 
 HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
+# Convert to 16-bit audio
+audio = (HeartSignalfilt * 32767).astype(np.int16)
 
-
+# Save as WAV file
+scipy.io.wavfile.write("HeartSignal.wav", int(Fs), audio)
 
 
 
@@ -288,7 +319,7 @@ X_norm = X / np.max(np.abs(X))
 print(X.shape)
 
 
-wavfile.write("HeartSound_Modeled.wav", Fs, X_norm.T.astype(np.float32))
+# wavfile.write("HeartSound_Modeled.wav", Fs, X_norm.T.astype(np.float32))
 
 
 # fig, ax = plt.subplots(3, 2, figsize=(12, 6))
