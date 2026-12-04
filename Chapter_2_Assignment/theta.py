@@ -169,10 +169,10 @@ X = np.array(X, dtype=float)
 
 base = Path(__file__).resolve().parent
 
-folder = base / "60simulated" 
+folder = base / "recordings" / "2026-11-24_17-43-45_single_source"
 
 files = [
-    folder / f"lineararray_1src60deg_channel_{i}.mp3"
+    folder / f"recording_2026-11-24_17-43-45_channel_{i}.wav"
     for i in range(1, 7)
 ]
 
@@ -207,7 +207,7 @@ def narrowband_Rx(X, Fs, nperseg):
 
 f_bins, Rx_all = narrowband_Rx(X, Fs, Nw)
 
-k = np.argmin(np.abs(f_bins - 1500))
+k = np.argmin(np.abs(f_bins - 2000))
 Fk = f_bins[k]
 
 
@@ -216,7 +216,7 @@ Pmvdr = MVDR(pmvdr, Rx_all[k], theta, M, d, v, Fk)
 
 print("bin", round(Fk), "Hz -> mbf:", np.rad2deg(theta[np.argmax(Pmbf)]),
       " mvdr:", np.rad2deg(theta[np.argmax(Pmvdr)]))
-'''
+
 plt.figure(figsize=(14, 4))
 plt.subplot(1, 2, 1)
 plt.plot(np.rad2deg(theta), Pmbf)
@@ -233,7 +233,7 @@ plt.ylabel("spatial spectrum")
 plt.grid()
 plt.tight_layout()
 plt.show()
-'''
+
 
 def bandAverage(Rx_all, f_bins, F1, F2, method):
 
