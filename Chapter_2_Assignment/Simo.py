@@ -434,3 +434,233 @@ plt.grid()
 
 plt.tight_layout()
 plt.show()
+
+# Figure 9 - MUSIC single-source measurements
+
+folders = {
+    -60: "mono60deg",
+    -40: "mono40deg",
+    -20: "mono20deg",
+      0: "mono0deg",
+     20: "mono20degleft",
+     40: "mono40degleft",
+     60: "mono60degleft"
+}
+
+true_angles = list(folders.keys())
+
+plt.figure(figsize=(14, 5))
+
+for j, F2_test in enumerate([1600, 5000]):
+
+    angles_mbf = []
+    angles_mvdr = []
+    angles_music = []
+
+    for true_angle, folder_name in folders.items():
+
+        folder = base / "recordings all degrees" / folder_name
+
+        files = sorted(folder.glob("*.wav"))
+
+        X = []
+
+        for f in files:
+            x, Fs = sf.read(f)
+
+            if x.ndim == 2:
+                x = x[:, 0]
+
+            X.append(x)
+
+        X = np.array(X, dtype=float)
+
+        if X.shape[0] != M:
+            raise ValueError(f"Expected {M} channels in {folder}")
+
+        f_bins, Rx_all = narrowband_Rx(X, Fs, Nw)
+
+        Pmbf_test = bandAverage(Rx_all, f_bins, 300, F2_test, "mbf")
+
+        Pmvdr_test = bandAverage(Rx_all, f_bins, 300, F2_test, "mvdr")
+
+        Pmusic_test = musicBand(Rx_all, f_bins, 300, F2_test, 1)
+
+        angle_mbf = np.rad2deg(theta[np.argmax(Pmbf_test)])
+        angle_mvdr = np.rad2deg(theta[np.argmax(Pmvdr_test)])
+        angle_music = np.rad2deg(theta[np.argmax(Pmusic_test)])
+
+        angles_mbf.append(angle_mbf)
+        angles_mvdr.append(angle_mvdr)
+        angles_music.append(angle_music)
+
+        print("Band:", 300, "-", F2_test, "Hz",
+              "True:", true_angle,
+              "MBF:", angle_mbf,
+              "MVDR:", angle_mvdr,
+              "MUSIC:", angle_music)
+
+    plt.subplot(1, 2, j+1)
+
+    plt.plot(true_angles, true_angles, "k--", label="Ideal")
+    plt.plot(true_angles, angles_mbf, "o-", label="MBF")
+    plt.plot(true_angles, angles_mvdr, "s-", label="MVDR")
+    plt.plot(true_angles, angles_music, "^-", label="MUSIC")
+
+    plt.title("Single source, 300-" + str(F2_test) + " Hz")
+    plt.xlabel("True angle [deg]")
+    plt.ylabel("Estimated angle [deg]")
+    plt.xticks(true_angles)
+    plt.legend()
+    plt.grid()
+
+plt.tight_layout()
+plt.show()
+
+# Figure 10 - MUSIC two-source measurements
+
+folder = base / "stereo0degree"
+
+files = [
+    folder / f"recording_2026-11-26_06-25-33_channel_{i}.wav"
+    for i in range(1, 7)
+]
+
+X = []
+
+for f in files:
+    x, Fs = sf.read(f)
+
+    if x.ndim == 2:
+        x = x[:, 0]
+
+    X.append(x)
+
+X = np.array(X, dtype=float)
+
+f_bins, Rx_all = narrowband_Rx(X, Fs, Nw)
+
+Q_two = 2
+
+plt.figure(figsize=(14, 5))
+
+for j, F2_test in enumerate([1600, 5000]):
+
+    Pmbf_two = bandAverage(Rx_all, f_bins, 300, F2_test, "mbf")
+
+    Pmvdr_two = bandAverage(Rx_all, f_bins, 300, F2_test, "mvdr")
+
+    Pmusic_two = musicBand(Rx_all, f_bins, 300, F2_test, Q_two)
+
+    # Estimated source directions
+
+    peaks_mbf = sourceDirection(Pmbf_two, theta, Q_two)
+    peaks_mvdr = sourceDirection(Pmvdr_two, theta, Q_two)
+    peaks_music = sourceDirection(Pmusic_two, theta, Q_two)
+
+    print("Band 300-", F2_test, "Hz")
+
+    print("MBF:", np.sort(np.rad2deg(theta[peaks_mbf])))
+    print("MVDR:", np.sort(np.rad2deg(theta[peaks_mvdr])))
+    print("MUSIC:", np.sort(np.rad2deg(theta[peaks_music])))
+
+    # Plotting
+
+    plt.subplot(1, 2, j+1)
+
+    plt.plot(np.rad2deg(theta),
+             10*np.log10(Pmbf_two / np.max(Pmbf_two)),
+             label="MBF")
+
+    plt.plot(np.rad2deg(theta),
+             10*np.log10(Pmvdr_two / np.max(Pmvdr_two)),
+             label="MVDR")
+
+    plt.plot(np.rad2deg(theta),
+             10*np.log10(Pmusic_two / np.max(Pmusic_two)),
+             label="MUSIC")
+
+    plt.axvline(0, color="k", linestyle="--",
+                label="True source angles")
+
+    plt.axvline(np.rad2deg(np.arctan(1/8)),
+                color="k", linestyle="--")
+
+    plt.title("Two sources, 300-" + str(F2_test) + " Hz")
+    plt.xlabel("Angle [deg]")
+    plt.ylabel("Normalized spectrum [dB]")
+    plt.legend()
+    plt.grid()
+
+plt.tight_layout()
+plt.show()
+
+
+# Figure 11 - Two-source frequency-angle heatmaps
+
+selected_bins = np.where((f_bins >= 300) &
+                         (f_bins <= 5000))[0]
+
+H_mbf = np.zeros((len(selected_bins), len(theta)))
+H_mvdr = np.zeros((len(selected_bins), len(theta)))
+H_music = np.zeros((len(selected_bins), len(theta)))
+
+for i, k in enumerate(selected_bins):
+
+    Fk = f_bins[k]
+
+    pmbf = matchedBeamFormer(np.zeros(len(theta)),
+                            Rx_all[k], theta, M, d, v, Fk)
+
+    pmvdr = MVDR(np.zeros(len(theta)),
+                 Rx_all[k], theta, M, d, v, Fk)
+
+    pmusic = music(np.zeros(len(theta)), 2,
+                   Rx_all[k], theta, M, d, v, Fk)
+
+    H_mbf[i] = 10*np.log10(pmbf / np.max(pmbf))
+
+    H_mvdr[i] = 10*np.log10(pmvdr / np.max(pmvdr))
+
+    H_music[i] = 10*np.log10(pmusic / np.max(pmusic))
+
+
+# Plotting heatmaps
+
+plt.figure(figsize=(18, 5))
+
+for j, (H, name) in enumerate([
+    (H_mbf, "MBF"),
+    (H_mvdr, "MVDR"),
+    (H_music, "MUSIC")
+]):
+
+    plt.subplot(1, 3, j+1)
+
+    plt.imshow(
+        H,
+        extent=[-90, 90,
+                f_bins[selected_bins[0]],
+                f_bins[selected_bins[-1]]],
+        origin="lower",
+        aspect="auto",
+        cmap="viridis",
+        vmin=-15,
+        vmax=0
+    )
+
+    plt.axhline(v/(2*d), color="white",
+                linestyle="--", label="Aliasing limit")
+
+    plt.axvline(0, color="red", linestyle="--")
+
+    plt.axvline(np.rad2deg(np.arctan(1/8)),
+                color="red", linestyle="--")
+
+    plt.title(name + " - Two sources")
+    plt.xlabel("Angle [deg]")
+    plt.ylabel("Frequency [Hz]")
+    plt.colorbar(label="Normalized spectrum [dB]")
+
+plt.tight_layout()
+plt.show()
