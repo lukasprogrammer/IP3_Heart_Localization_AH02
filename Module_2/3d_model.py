@@ -162,11 +162,17 @@ def MurmurModel(duration, Freq, Rel_Amp, ons_del, Fs, murmur_type="crescendo-dec
     ons_del = ons_del/1000
 
     t = np.arange(0, duration, 1/Fs)
-    noise = np.random.randn(len(t))
 
-    sos = signal.butter(2, Freq, btype="bandpass", fs=Fs, output='sos')
+    padding = int(0.1 * Fs)
+
+    noise = np.random.randn(len(t) + 2 * padding)
+
+    sos = signal.butter(2, Freq, btype="bandpass",
+                        fs=Fs, output="sos")
 
     noise = signal.sosfiltfilt(sos, noise)
+
+    noise = noise[padding:padding + len(t)]
 
     if murmur_type == "crescendo-decrescendo":
         envelope = np.sin(np.pi * t/duration)
@@ -219,6 +225,7 @@ BPM = 66.67
 T_cycle = 0.9
 N_cycle = int(round(T_cycle * Fs))
 
+
 N_beats = 10
 
 
@@ -237,6 +244,9 @@ M_rep = signal.fftconvolve(exc_M, M)[:N_total]
 T_rep = signal.fftconvolve(exc_T, T)[:N_total]
 A_rep = signal.fftconvolve(exc_A, A)[:N_total]
 P_rep = signal.fftconvolve(exc_P, P)[:N_total]
+
+
+
 
 Murmur_rep = np.zeros(N_total)
 
@@ -264,7 +274,7 @@ HeartSignalfilt = Bandpass_Filter(HeartSignal, Fs)
 audio = (HeartSignalfilt * 32767).astype(np.int16)
 
 # Save as WAV file
-scipy.io.wavfile.write("HeartSignal.wav", int(Fs), audio)
+# scipy.io.wavfile.write("HeartSignal.wav", int(Fs), audio)
 
 
 
@@ -304,10 +314,6 @@ X = model_3d(M_rep, T_rep, A_rep, P_rep, t)
 # Apply preprocessing filter
 X = Bandpass_Filter(X, Fs)
 
-
-
-
-
 for m in range(6):
     print(f"Microphone {m+1}")
     print("Maximum:", np.max(np.abs(X[m])))
@@ -320,7 +326,6 @@ print(X.shape)
 
 
 # wavfile.write("HeartSound_Modeled.wav", Fs, X_norm.T.astype(np.float32))
-
 
 # fig, ax = plt.subplots(3, 2, figsize=(12, 6))
 
@@ -365,6 +370,5 @@ print(X.shape)
 # plt.legend()
 
 
-plt.tight_layout()
-plt.show()
-
+# plt.tight_layout()
+# plt.show()
