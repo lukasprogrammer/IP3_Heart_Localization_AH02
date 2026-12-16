@@ -197,6 +197,7 @@ def Segmentation(Signal, Fs):
     plt.figure(figsize=(15, 4))
     plt.plot(t_see, see)
     plt.plot(t_see[peaks], see[peaks], "rx")
+    plt.xlim((11, 15))
     plt.xlabel("Time [s]")
     plt.title("Shannon energy envelope")
     plt.grid()
@@ -321,6 +322,13 @@ Data, Fs = librosa.load(
     sr=None,
     mono=False
 )
+
+t = np.arange(Data.shape[1])/Fs
+plt.plot(t, Data.T)
+plt.xlabel("Time")
+plt.ylabel("Amplitude")
+plt.grid()
+plt.show()
 
 # Ensure shape is (samples, channels)
 if Data.ndim == 1:

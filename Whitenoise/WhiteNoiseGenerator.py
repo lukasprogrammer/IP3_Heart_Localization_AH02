@@ -5,17 +5,25 @@ import scipy.io.wavfile as sci
 Fs = 48000
 N = Fs * 10
 
-uwn = np.random.uniform(-1, 1, N)
-uwn1 = np.zeros(N)
+uwn = np.random.randn(int(N))
+uwn /= np.sqrt(np.mean(uwn**2))
+uwn *= 0.1
+
+# uwn1 = np.zeros(N) * 0.1
+
+uwn1 = np.random.randn(int(N))
+uwn1 /= np.sqrt(np.mean(uwn1**2))
+uwn1 *= 0.1
+
 
 scaleduwn = np.int16(uwn / np.max(np.abs(uwn)) * 32767)
 scaleduwn1 = np.int16(uwn1 / np.max(np.abs(uwn1)) * 32767)
 
-result = np.column_stack((scaleduwn, scaleduwn1))
-sci.write('Module_1/Recordings/UwnStereo.wav', Fs, result)
-samplerate, data = sci.read('Module_1/Recordings/UwnMono.wav')
+result = np.column_stack((scaleduwn1, scaleduwn))
+sci.write('Whitenoise/Calibration/StereoRec.wav', Fs, result)
+# samplerate, data = sci.read('Module_1/Recordings/UwnMono.wav')
 
-print(data.shape)
+# print(data.shape)
 
 # gwn = np.random.normal(0, 1, N)
 # scaledgwn = np.int16(gwn / np.max(np.abs(gwn)) * 32767)
