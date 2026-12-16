@@ -167,7 +167,7 @@ for f in files:
 X = np.array(X, dtype=float)
 '''
 
-base = Path(__file__).resolve().parent
+base = Path(__file__).resolve().parent.parent / "Chapter_2_Assignment"
 
 folder = base / "recordings" / "2026-11-24_17-43-45_single_source"
 
